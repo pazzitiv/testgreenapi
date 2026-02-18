@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>greenAPI Test Project</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+        }
+
+        .form-container {
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .left-panel {
+            width: 30%;
+        }
+
+        .right-panel {
+            padding-left: 20px;
+            width: 70%;
+        }
+
+        .input-group {
+            margin-bottom: 10px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        input, textarea, button {
+            width: 100%;
+            padding: 8px;
+            box-sizing: border-box;
+        }
+
+        textarea {
+            height: 100%;
+        }
+
+        button {
+            background-color: #4CAF50CC;
+            color: white;
+            border: none;
+            cursor: pointer;
+            border-radius: 10px;
+            margin-bottom: 10px;
+        }
+
+        button:hover {
+            background-color: #45a049;
+        }
+
+        hr {
+            margin-bottom: 20px;
+            color: gray;
+        }
+    </style>
+</head>
+<body>
+<div class="form-container">
+    <div class="left-panel">
+        <form>
+            <div class="input-group">
+                <label for="instanceId">InstanceId:</label>
+                <input type="text" id="instanceId" name="instanceId" placeholder="instanceId">
+            </div>
+            <div class="input-group">
+                <label for="apiToken">ApiTokenInstance:</label>
+                <input type="text" id="apiToken" name="apiToken" placeholder="apiToken">
+            </div>
+            <hr/>
+            <button type="button" onclick="getSettings()">getSettings</button>
+            <button type="button" onclick="getStateInstance()">getStateInstance</button>
+            <hr/>
+            <div class="input-group">
+                <label for="phoneNumber">Phone Number:</label>
+                <input type="text" id="phoneNumber" name="phoneNumber" placeholder="7771234567">
+            </div>
+            <div class="input-group">
+                <label for="message">Message:</label>
+                <textarea id="message" name="message" placeholder="Enter your message..."></textarea>
+            </div>
+            <button type="button" onclick="sendMessage()">sendMessage</button>
+            <hr/>
+            <div class="input-group">
+                <label for="fileUrl">File URL:</label>
+                <input type="text" id="fileUrl" name="fileUrl" placeholder="https://example.org/example.png">
+            </div>
+            <button type="button" onclick="sendFileByUrl()">sendFileByUrl</button>
+        </form>
+    </div>
+    <div class="right-panel">
+        <textarea id="response" rows="20" cols="50" placeholder='' readonly></textarea>
+    </div>
+</div>
+
+<script>
+    const baseURL = 'http://localhost:80';
+
+    async function makeHttpRequest(method, uri, body = null, mustJson = true) {
+        try {
+            username = document.getElementById('instanceId').value
+            password = document.getElementById('apiToken').value
+            var token = ''
+            if (username && password) {
+                const credentials = username + ':' + password;
+                const base64Credentials = btoa(credentials);
+                token = 'Basic ' + base64Credentials;
+            }
+            const response = await fetch(uri, {
+                method: method.toUpperCase(),
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'Authorization': token,
+                },
+                body: body ? JSON.stringify(body) : null
+            });
+
+            if (!response.ok) {
+                throw response
+            }
+
+            if (mustJson) {
+                const data = await response.json();
+                return data;
+            }
+
+            const data = await response.text();
+            return data;
+        } catch (error) {
+            if (error.status >= 500) {
+                console.error('Ошибка при выполнении HTTP-запроса:', error);
+            }
+            throw error;
+        }
+    }
+
+    function addResponse(data) {
+        document.getElementById('response').value = document.getElementById('response').value === '' ?
+            document.getElementById('response').value + data : document.getElementById('response').value + '\n' +
+            data
+    }
+
+    function addError(err) {
+        if (!err.bodyUsed) {
+            addResponse("Запрос вернул " + (err.status ? ("код: " + err.status) : ': '+ err))
+            return
+        }
+        err.body.getReader()
+            .read()
+            .then(data => {
+                const decoder = new TextDecoder('utf-8');
+                const str = decoder.decode(data.value);
+                errMsg = JSON.stringify(str)
+                addResponse(errMsg.error ? errMsg.error : str)
+            })
+            .catch(e => {
+                console.log(e)
+                addResponse("Некорректный ответ при ошибке")
+            })
+    }
+
+    function getSettings() {
+        addResponse('Запрос getSettings отправлен');
+        makeHttpRequest('GET', baseURL + '/getSettings')
+            .then(data => {
+                addResponse(JSON.stringify(data));
+            })
+            .catch(err => addError(err))
+    }
+
+    function getStateInstance() {
+        document.getElementById('response').value = 'Запрос getStateInstance отправлен';
+        makeHttpRequest('GET', baseURL + '/getStateInstance', null ,false)
+            .then(data => {
+                addResponse("Ответ getStateInstance успешно получен.");
+            })
+            .catch(err => addError(err))
+    }
+
+    function sendMessage() {
+        const phone = document.getElementById('phoneNumber').value;
+        const msg = document.getElementById('message').value;
+        document.getElementById('response').value = `Сообщение отправлено на номер: ${phone}\nТекст: ${msg}`;
+        makeHttpRequest('POST', baseURL + '/sendMessage', {message: `Сообщение на ${phone} с текстом: ${msg}`})
+            .then(data => {
+                addResponse(JSON.stringify(data));
+            })
+            .catch(err => addError(err))
+    }
+
+    function sendFileByUrl() {
+        const fileUrl = document.getElementById('fileUrl').value;
+        document.getElementById('response').value = `Файл отправлен по URL: ${fileUrl}`;
+        makeHttpRequest('POST', baseURL + '/sendFileByURL')
+            .then(data => {
+                addResponse(JSON.stringify(data));
+            })
+            .catch(err => addError(err))
+    }
+</script>
+
+<footer style="margin-top: 20px; text-align: right; font-style: italic;">
+    GREEN API © 2026
+</footer>
+</body>
+</html>
